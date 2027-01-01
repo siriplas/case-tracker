@@ -279,6 +279,20 @@ table.cs{width:100%;font-size:13px}table.cs th{font-size:11.5px;letter-spacing:.
 .opq-sh .cal-save{display:flex;flex-direction:row;align-items:center;gap:10px;color:var(--text);font-size:14px;margin-top:10px;font-weight:500}
 .opq-sh .cal-save input{width:auto;min-width:18px;min-height:18px;flex:0 0 auto}
 .opq-sh .cal-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.tl-back{z-index:36}
+.tl-h{margin:14px 0 8px;font-weight:700;font-size:14px}.tl-h small{color:var(--muted);font-weight:500}
+.tl{border-left:2px solid var(--border);margin-left:7px;display:grid;gap:14px;padding-left:16px}
+.tl-n{position:relative;--k:var(--muted);min-width:0}.tl-n::before{content:"";position:absolute;left:-23px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--k)}
+.tl-consult{--k:var(--rose)}.tl-progress{--k:var(--jade)}.tl-staff{--k:var(--gold)}.tl-intraop,.tl-postop{--k:var(--lav)}
+.tl-m{display:flex;gap:8px;font-size:12.5px;color:var(--muted)}.tl-m b{color:var(--k)}
+.tl-t{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
+.tl-ph{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tl-p{position:relative;width:64px;height:64px;min-height:0;padding:0;border-radius:10px;border:1px solid var(--border);background:var(--chip);color:var(--muted);font-size:11px;line-height:1.25;overflow:hidden;display:grid;place-items:center;text-align:center}
+.tl-p img{width:100%;height:100%;object-fit:cover;display:block}
+.tl-p.add{border-style:dashed;font-size:22px;cursor:pointer}.tl-p input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.tl-p .x{position:absolute;right:2px;top:2px;min-height:0;width:22px;height:22px;padding:0;border-radius:50%;border:0;background:rgba(16,13,28,.78);color:#e9e1cf;font-size:12px}
+.tl-lab{font-size:12.5px;color:var(--muted);font-weight:600;margin:12px 0 5px}
+.tl-ty{display:flex;flex-wrap:wrap;gap:6px}.tl-sheet textarea,.tl-sheet input[type=text],.tl-sheet input[type=password]{font-size:16px}
 body.cd-lock .toast{z-index:50}
 .chip.bed,.bednote{font-size:11.5px;opacity:.85}
 .bednote{padding:0 6px;border-radius:999px;border:1px solid var(--border)}
@@ -766,7 +780,7 @@ var CAT_TH={Trauma:'Trauma',Burn:'Burn',Aesthetics:'Aesthetics',Reconstruction:'
 var CATMAP_KEY='caseTracker.catLocal.v1';
 var catOK=false; // true = Apps Script รุ่นใหม่ (v2+) เก็บ Category ลงชีตได้
 var tasksOK=false; // true = Apps Script v3+ เก็บ Tasks (งาน Wardwork) ลงชีตได้
-var photosOK=false,videoOK=false,photoCounts={}; // v5: รูปใน Drive ส่วนตัว · v6: วิดีโอ CT
+var photosOK=false,videoOK=false,photoCounts={},notesOK=false,allNotes=[],notesErr=''; // v8: แท็บ Notes · v5: รูปใน Drive ส่วนตัว · v6: วิดีโอ CT
 var statusOK=false; // true = Apps Script v4+ มีคอลัมน์ Status · ถ้ายังเก่า เก็บสถานะเป็นรายการซ่อนในคอลัมน์ Tasks (ซิงก์ทุกเครื่องเหมือนกัน)
 /* 🐣 สถานะเคส (key คงที่ใน Sheet · label สวยๆ แสดงในแอป) */
 var STATUSES=[['or_tonight','🌙','OR คืนนี้'],['or_tomorrow','⏰','รอเซ็ตพรุ่งนี้'],['watching','👀','หยั่งเชิง'],['new','🐣','New consult'],['elective_tomorrow','📆','Elective preop'],['admit_pending','🛏️','รอรับใหม่'],['seen','📝','ดูแล้ว รอรายงาน'],['notify','📣','รอ notify'],['reassess','🔁','รอประเมินซ้ำ'],['wound_care','🩹','ทำแผลต่อ'],['reported','🚪','รายงานแล้ว รอหาห้อง'],['waiting_op','✂️','ได้ห้องแล้ว รอผ่าตัด'],['postop','🌱','Post-op ดูแลต่อ']];
@@ -874,7 +888,7 @@ function autoSub(c){
 }
 function subOf(c){return SUB_KEYS.indexOf(c&&c.sub)>=0?c.sub:autoSub(c||{});}
 var TASKMAP_KEY='caseTracker.taskLocal.v1';
-function setApi(v){v=Number(v)||1;catOK=v>=2;tasksOK=v>=3;statusOK=v>=4;photosOK=v>=5;videoOK=v>=6;}
+function setApi(v){v=Number(v)||1;catOK=v>=2;tasksOK=v>=3;statusOK=v>=4;photosOK=v>=5;videoOK=v>=6;notesOK=v>=8;}
 function taskLocalGet(){var m=lsGet(TASKMAP_KEY,{});return m&&typeof m==='object'?m:{};}
 function taskLocalSet(c,list){var m=taskLocalGet(),k=catKey(c);if(list&&list.length)m[k]=tasksOut(list);else delete m[k];lsSet(TASKMAP_KEY,m);}
 function parseTasks(v){
@@ -1133,7 +1147,8 @@ var ERR_TH={
   NETWORK:'เชื่อมต่อไม่ได้ (ไม่มีอินเทอร์เน็ต หรือ URL ผิด)',
   TIMEOUT:'รอนานเกินไป เซิร์ฟเวอร์ไม่ตอบ — ลองใหม่อีกครั้ง',
   BAD_REQUEST:'คำขอไม่ถูกต้อง',
-  NO_URL:'ยังไม่ได้ใส่ Web app URL'
+  NO_URL:'ยังไม่ได้ใส่ Web app URL',
+  NOTES_HEADER:'หัวตารางแท็บ Notes ในชีตถูกแก้ จึงยังไม่ได้เขียนอะไร'
 };
 function errTh(e){
   var code=e&&e.code;
@@ -1152,7 +1167,7 @@ function api(action,payload,cfg){
       return res.text().then(function(t){
         var j;try{j=JSON.parse(t);}catch(e){throw mkErr(res.ok?'NOT_JSON':'HTTP','HTTP '+res.status);}
         if(!j||j.ok!==true)throw mkErr((j&&j.code)||'SERVER',(j&&j.error)||'unknown');
-        if(cfg===sync&&Array.isArray(j.rows)){setApi(j.api);if(j.contacts&&window.CT_INFO)window.CT_INFO(j.contacts,j.oncall||{});if(j.photoCounts&&typeof j.photoCounts==='object')photoCounts=j.photoCounts;if(photosOK)setTimeout(function(){syncLocalPhotos();},800);}
+        if(cfg===sync&&Array.isArray(j.rows)){setApi(j.api);if(j.contacts&&window.CT_INFO)window.CT_INFO(j.contacts,j.oncall||{});if(j.photoCounts&&typeof j.photoCounts==='object')photoCounts=j.photoCounts;takeNotes(j);if(photosOK)setTimeout(function(){syncLocalPhotos();},800);}
         return j;
       });
     },function(e){throw mkErr(e&&e.name==='AbortError'?'TIMEOUT':'NETWORK',String(e&&e.message||e));})
@@ -1182,7 +1197,7 @@ function applyRows(rows,ts){
   migrateCats();
 }
 /* Category / งาน ที่เคยเก็บไว้ในเครื่อง (ตอน Apps Script ยังเป็นรุ่นเก่า) → ส่งขึ้นชีตอัตโนมัติเมื่อสคริปต์รองรับแล้ว */
-function apiNow(){return photosOK?5:statusOK?4:tasksOK?3:catOK?2:1;}
+function apiNow(){return notesOK?8:photosOK?5:statusOK?4:tasksOK?3:catOK?2:1;}
 var migrating=false;
 function migrateCats(){
   if(!sheetMode()||migrating||pending>0||offline()||(!catOK&&!tasksOK)||linkedSheet())return;
@@ -1354,7 +1369,7 @@ function passFilters(c){
   if(state.cat!=='all'&&state.cat!==NONE&&ct!==state.cat)return false;
   var q=state.q.trim().toLowerCase();
   if(!q)return true;
-  return [c.name,c.hn,c.ward,c.dx,c.assoc,st,c.operation,c.plan,c.postop,c.notes,ct,statusInfo(statusOf(c))[2]].concat((c.tasks||[]).map(function(t){return t.text;})).join('\n').toLowerCase().indexOf(q)>=0;
+  return [c.name,c.hn,c.ward,c.dx,c.assoc,st,c.operation,c.plan,c.postop,c.notes,noteHay(c),ct,statusInfo(statusOf(c))[2]].concat((c.tasks||[]).map(function(t){return t.text;})).join('\n').toLowerCase().indexOf(q)>=0;
 }
 function visible(){
   var q=state.q.trim().toLowerCase();
@@ -1369,7 +1384,7 @@ function visible(){
     if(state.cat===NONE&&CATS.indexOf(ct)>=0)return false;
     if(state.cat!=='all'&&state.cat!==NONE&&ct!==state.cat)return false;
     if(!q)return true;
-    return [c.name,c.hn,c.ward,c.dx,c.assoc,st,c.operation,c.plan,c.postop,c.notes,ct,statusInfo(statusOf(c))[2]].concat((c.tasks||[]).map(function(t){return t.text;})).join('\n').toLowerCase().indexOf(q)>=0;
+    return [c.name,c.hn,c.ward,c.dx,c.assoc,st,c.operation,c.plan,c.postop,c.notes,noteHay(c),ct,statusInfo(statusOf(c))[2]].concat((c.tasks||[]).map(function(t){return t.text;})).join('\n').toLowerCase().indexOf(q)>=0;
   });
   var cmpStr=function(a,b){return String(a||'').localeCompare(String(b||''),'th',{numeric:true,sensitivity:'base'});};
   list.sort(function(a,b){
@@ -1401,7 +1416,7 @@ function reconnectDefault(){
   api('list',null,cfg).then(function(res){
     sync.url=cfg.url;sync.token=cfg.token;lsSet(SYNC_KEY,{url:cfg.url,token:cfg.token});
     try{localStorage.removeItem(LINK_KEY);}catch(e){}
-    setApi(res.api);if(res.photoCounts&&typeof res.photoCounts==='object')photoCounts=res.photoCounts;
+    setApi(res.api);takeNotes(res);if(res.photoCounts&&typeof res.photoCounts==='object')photoCounts=res.photoCounts;
     state.editing=null;applyRows(res.rows||[],res.ts);closeSettings();render();
     toast('เชื่อมต่อ Sheet เดิมแล้ว ✓ ('+patientRows(res.rows,true).length+' เคส)',3000);
   },function(e){setSync('err','⚠ '+errTh(e));toast('⚠ เชื่อมต่อไม่ได้: '+errTh(e),4000);if(!sheetMode())render();});
@@ -1720,7 +1735,7 @@ function openCalSheet(c,ev){
     close();
   }},'เปิด Google Calendar เอง');
   var sh=h('div',{class:'cd-sheet opq-sh'},
-    h('div',{class:'opq-t',text:'📅 ลง calendar'}),
+    h('div',{class:'opq-t',text:'ลง calendar'}),
     h('div',{class:'opq-n',text:cur.name||cur.hn||'เคสนี้'}),
     h('div',{class:'cal-r'},h('label',{},'วันที่',date),h('label',{},'เวลา',time)),
     h('label',{style:'display:grid;gap:3px;font-size:12.5px;color:var(--muted);font-weight:600;margin-top:8px'},'Operation',inp),
@@ -1735,7 +1750,7 @@ function openCalSheet(c,ev){
 }
 function calEventBtn(c,sm){
   if(c.cleared||isTodoRow(c))return null;
-  return h('button',{class:sm?'sm':'',type:'button',title:'ลงนัดผ่าตัดใน Google Calendar','aria-label':'ลง calendar',onclick:function(ev){openCalSheet(c,ev);}},'📅 ลง calendar');
+  return h('button',{class:sm?'sm':'',type:'button',title:'ลงนัดผ่าตัดใน Google Calendar','aria-label':'ลง calendar',onclick:function(ev){openCalSheet(c,ev);}},'ลง calendar');
 }
 /* 🏥 ย้ายวอร์ด: ชีตเลือกวอร์ด/เตียง แล้วอัปเดตช่อง Ward + ต่อท้าย Notes "d/m: ย้ายจาก … → …" (ไม่ทับประวัติเดิม รวมบรรทัด ✂️ OR) */
 function composeWard(ward,bed){
@@ -1881,13 +1896,14 @@ function caseCard(c){
   var tbox=cardTasks(c);
   var acts=h('div',{class:'acts',style:'flex-wrap:wrap'},
     c.cleared?h('button',{class:'sm restore',type:'button',onclick:function(ev){ev.stopPropagation();restoreCase(c);}},'↩️ เอากลับ'):null,
+    notesOn(c)?h('button',{class:'sm primary',type:'button',title:'โน้ตทั้งหมดของเคสนี้ เรียงตามเวลา',onclick:function(ev){ev.stopPropagation();openTL(c,'list');}},tlLabel(c)):null,
     h('button',{class:'sm',onclick:function(){startEdit(c.id);}},'✏️ แก้ไข'),
     h('button',{class:'sm',type:'button',title:'บันทึก operation อีกครั้งโดยไม่ลบประวัติเดิม',onclick:function(ev){ev.stopPropagation();addOperation(c);}},'＋ เพิ่ม operation'),
     calEventBtn(c,true),
     moveWardBtn(c,true),
     moveStaffBtn(c,true),
     h('button',{class:'sm',type:'button',title:'เพิ่มงาน Wardwork',onclick:function(ev){ev.stopPropagation();state.quickAdd=state.quickAdd===c.id?null:c.id;state.quickNote=null;render();}},'＋ งาน'),
-    h('button',{class:'sm',type:'button',title:'เพิ่ม note (ต่อท้ายช่อง Notes)',onclick:function(ev){ev.stopPropagation();var on=state.quickNote===c.id&&state.noteIn!=='dt';state.quickNote=on?null:c.id;state.noteIn='card';if(!on)state.quickAdd=null;render();}},'＋ note'),
+    h('button',{class:'sm',type:'button',title:'เพิ่ม note เข้า Timeline',onclick:function(ev){ev.stopPropagation();if(notesOn(c)){openTL(c,'add');return;}var on=state.quickNote===c.id&&state.noteIn!=='dt';state.quickNote=on?null:c.id;state.noteIn='card';if(!on)state.quickAdd=null;render();}},'＋ note'),
     h('button',{class:'sm',type:'button',title:'คัดลอกเคสนี้ไปรายงานอาจารย์','aria-label':'คัดลอกเคส',onclick:function(ev){ev.stopPropagation();ev.preventDefault();doCopy(caseText(c),'คัดลอกแล้ว ✓');}},'📋 คัดลอก'),
     h('button',{class:'sm',type:'button',title:'รูปเคส (หน้า / แผล / CT)','aria-label':'รูปเคส',onclick:function(ev){ev.stopPropagation();openPhotos(c.id);}},(function(){var n=photoCount(c);return n?'📷 '+n:'📷';})()),
     h('button',{class:'sm danger',onclick:function(){
@@ -2446,8 +2462,8 @@ function closeDetail(fromPop){
   state.detail=null;state.dtPick=false;if(state.noteIn==='dt')state.quickNote=null;renderDetail();
   if(!fromPop&&history.state&&history.state.cd)try{history.back();}catch(e){}
 }
-window.addEventListener('popstate',function(){if(state.detail&&location.hash!=='#case'&&!(typeof PP!=='undefined'&&PP.open))closeDetail(true);});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&state.detail&&!(typeof PP!=='undefined'&&PP.open))closeDetail(false);});
+window.addEventListener('popstate',function(){if(state.detail&&location.hash!=='#case'&&location.hash!=='#timeline'&&!TL.cid&&!(typeof PP!=='undefined'&&PP.open))closeDetail(true);});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&state.detail&&!TL.cid&&!(typeof PP!=='undefined'&&PP.open))closeDetail(false);});
 function renderDetail(){
   var bk=$('cdBack');
   if(!bk){bk=h('div',{id:'cdBack',class:'cd-back',onclick:function(ev){if(ev.target===bk)closeDetail(false);}});document.body.appendChild(bk);}
@@ -2489,13 +2505,14 @@ function renderDetail(){
   if(state.quickNote===c.id&&state.noteIn==='dt')sh.appendChild(noteAdder(function(t){state.quickNote=null;addNote(c,t);renderDetail();},function(){state.quickNote=null;renderDetail();}));
   sh.appendChild(h('div',{class:'cd-acts'},
     c.cleared?h('button',{type:'button',onclick:function(ev){stop(ev);restoreCase(c);}},'↩️ เอากลับ'):null,
+    notesOn(c)?h('button',{type:'button',onclick:function(ev){stop(ev);openTL(c,'list');}},tlLabel(c)):null,
     h('button',{type:'button',class:'primary',onclick:function(ev){stop(ev);var id=c.id;closeDetail(false);startEdit(id);}},'✏️ แก้ไข'),
     h('button',{type:'button',onclick:function(ev){stop(ev);doCopy(caseText(c),'คัดลอกแล้ว ✓');}},'📋 คัดลอก'),
     h('button',{type:'button',onclick:function(ev){stop(ev);addOperation(c);}},'＋ เพิ่ม operation'),
     calEventBtn(c),
     moveWardBtn(c),
     moveStaffBtn(c),
-    h('button',{type:'button',title:'เพิ่ม note (ต่อท้ายช่อง Notes)',onclick:function(ev){stop(ev);var on=state.quickNote===c.id&&state.noteIn==='dt';state.quickNote=on?null:c.id;state.noteIn='dt';renderDetail();}},'＋ note'),
+    h('button',{type:'button',title:'เพิ่ม note เข้า Timeline',onclick:function(ev){stop(ev);if(notesOn(c)){openTL(c,'add');return;}var on=state.quickNote===c.id&&state.noteIn==='dt';state.quickNote=on?null:c.id;state.noteIn='dt';renderDetail();}},'＋ note'),
     h('button',{type:'button',onclick:function(ev){stop(ev);openPhotos(c.id);}},n?'📷 '+n:'📷')));
   // ปัดลงเพื่อปิด
   var y0=null,dy=0;
@@ -2985,7 +3002,7 @@ function bindSettings(){
       sync.url=cfg.url;sync.token=cfg.token;
       if(linkedSheet()){lsSet(LINK_KEY,{url:cfg.url,token:cfg.token});} // ยังใช้ชีทที่เชื่อมเองต่อ (อัปเดต URL/Token)
       else lsSet(SYNC_KEY,sync);
-      setApi(res.api);
+      setApi(res.api);takeNotes(res);
       state.editing=null;
       applyRows(res.rows||[],res.ts);
       render();
@@ -3379,7 +3396,7 @@ function addFiles(files){
 var PV={open:false,i:0,list:[],s:1,tx:0,ty:0};
 function openViewer(i){PV.list=ppVisible();PV.i=i;PV.open=true;$('pv').classList.add('open');history.pushState({pv:1},'','#photo');showPV();}
 function pvStopVid(){var v=$('pvVid');try{v.pause();}catch(e){}v.removeAttribute('src');try{v.load();}catch(e){}v.hidden=true;}
-function closeViewer(silent){if(!PV.open)return;PV.open=false;pvStopVid();$('pv').classList.remove('open');if(!silent&&location.hash==='#photo')history.back();}
+function closeViewer(silent){if(!PV.open)return;PV.open=false;pvStopVid();$('pv').classList.remove('open');if(!silent&&location.hash==='#photo')history.back();if(TL.cid)drawTL();}
 function pvApply(){$('pvImg').style.transform='translate('+PV.tx+'px,'+PV.ty+'px) scale('+PV.s+')';}
 function showPV(){
   var x=PV.list[PV.i];if(!x){closeViewer();return;}
@@ -3444,19 +3461,199 @@ function photoInit(){
     if(PV.open&&location.hash!=='#photo'){closeViewer(true);return;}
     if(PP.open&&location.hash!=='#photos'&&location.hash!=='#photo')closePhotos(true);});
   window.addEventListener('online',function(){syncLocalPhotos();});
-  if(/^#photos?$/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
+  if(/^#(photos?|timeline)$/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
   refreshLocal();
 }
 
+/* ---------- 📝 Timeline (แท็บ Notes · เพิ่มอย่างเดียว) + 📣 สรุปปรึกษาอาจารย์ ---------- */
+var NOTES_KEY='caseTracker.notes.v1',NTYPES=['consult','progress','intraop','postop','staff','other'];
+var TL={cid:null,mode:'list',drafts:{},photos:'',sum:null};
+function takeNotes(j){if(!Array.isArray(j.notes))return;notesErr=str(j.notesError);if(notesErr)return;allNotes=j.notes;lsSet(NOTES_KEY,{url:sync.url,notes:allNotes});}
+function loadNotesCache(){var n=lsGet(NOTES_KEY,null);if(n&&n.url===sync.url&&Array.isArray(n.notes))allNotes=n.notes;}
+function notesOn(c){return sheetMode()&&notesOK&&!!(c&&c.cid);}
+function notesOf(c){ // ใหม่สุดก่อน · เวลาเท่ากัน = แถวล่างใหม่กว่า
+  if(!c||!c.cid)return [];
+  return allNotes.map(function(n,i){return {n:n,i:i};}).filter(function(x){return x.n.cid===c.cid;})
+    .sort(function(a,b){return a.n.at<b.n.at?1:a.n.at>b.n.at?-1:b.i-a.i;}).map(function(x){return x.n;});
+}
+function noteHay(c){return notesOK?notesOf(c).map(function(n){return n.text;}).join('\n'):'';}
+function tlLabel(c){var n=notesOf(c).length;return '🕑 Timeline'+(n?' '+n:'');}
+function noteWhen(at,short){var m=/^(\d{4})-(\d{2})-(\d{2})\s*(\d{1,2}:\d{2})?/.exec(str(at));if(!m)return str(at);return (+m[3])+'/'+(+m[2])+(short?'':'/'+String(+m[1]+543).slice(2))+(m[4]?' '+m[4]:'');}
+function tlCase(){return cases.filter(function(c){return c.cid&&c.cid===TL.cid;})[0];}
+function tlDraft(){return TL.drafts[TL.cid]||(TL.drafts[TL.cid]={id:'n'+uid(),type:'progress',text:'',pics:[],saving:false,msg:''});}
+function openTL(c,mode){
+  if(!notesOn(c))return;
+  TL.cid=c.cid;TL.mode=mode||'list';TL.from=TL.mode;TL.photos='';TL.sum=null;
+  if(location.hash!=='#timeline')history.pushState({tl:1},'','#timeline');
+  drawTL();tlPhotos();
+}
+function closeTL(fromPop){
+  if(!TL.cid)return;
+  TL.cid=null;TL.sum=null;
+  var bk=$('tlBack');if(bk){bk.classList.remove('show');bk.textContent='';}
+  if(!state.detail)document.body.classList.remove('cd-lock');
+  if(!fromPop&&location.hash==='#timeline')history.back();
+}
+window.addEventListener('popstate',function(){if(TL.cid&&location.hash!=='#timeline'&&location.hash!=='#photo')closeTL(true);});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape'||!TL.cid||PV.open)return;e.stopPropagation();closeTL(false);},true);
+/* thumbnail ของรูปในโน้ต: ใช้รายการรูปของเคส (โหลดเมื่อยังไม่มี) */
+function tlPhotos(){
+  var c=tlCase();if(!c)return;
+  var ids=[];notesOf(c).forEach(function(n){ids=ids.concat(n.photos||[]);});
+  if(!ids.length||!driveReady())return;
+  var have=remoteCache[c.cid];
+  if(have&&ids.every(function(id){return have.some(function(p){return p.id===id;});}))return;
+  TL.photos='load';drawTL();
+  papi('listPhotos',{caseId:c.cid}).then(function(j){
+    remoteCache[c.cid]=(j.photos||[]).map(function(p){return {id:p.id,src:'drive',label:p.label,date:p.date,thumb:p.thumb?'data:image/jpeg;base64,'+p.thumb:'',localId:p.localId,kind:p.kind||'',mime:p.mime||'',size:p.size||0};});
+    photoCounts[c.cid]=remoteCache[c.cid].length;TL.photos='ok';
+  },function(e){TL.photos='err';toast('⚠ โหลดรูปไม่ได้: '+pErr(e),3500);}).then(function(){if(TL.cid===c.cid&&TL.mode==='list')drawTL();});
+}
+function tlViewer(c,ids,id){
+  PP.id=c.id;PP.filter='all';PP.items=(remoteCache[c.cid]||[]).filter(function(p){return ids.indexOf(p.id)>=0;});
+  openViewer(Math.max(0,PP.items.map(function(p){return p.id;}).indexOf(id)));
+}
+function keyRow(after){
+  var ki=h('input',{type:'password',placeholder:'รหัสรูป (PHOTO_KEY)',autocomplete:'off','aria-label':'รหัสรูป'});
+  return h('div',{class:'pp-mode key'},h('b',{text:'🔐 ใส่รหัสรูปครั้งแรกในเครื่องนี้'}),h('div',{text:'คือค่า PHOTO_KEY บนสุดของหน้าโค้ด Apps Script'}),
+    h('div',{class:'pp-keyrow'},ki,h('button',{class:'sm primary',type:'button',onclick:function(){var v=ki.value.trim();if(v.length<6){toast('รหัสอย่างน้อย 6 ตัว');return;}setPhotoKey(v);
+      papi('listPhotos',{caseId:TL.cid,thumbs:false}).then(function(){toast('🔓 รหัสรูปถูกต้อง ✓');syncLocalPhotos();after();},function(e){toast('⚠ '+pErr(e),3500);drawTL();});}},'บันทึก')));
+}
+function drawTL(){
+  if(!TL.cid)return;
+  var bk=$('tlBack');
+  if(!bk){bk=h('div',{id:'tlBack',class:'cd-back tl-back',onclick:function(ev){if(ev.target===bk)closeTL(false);}});document.body.appendChild(bk);}
+  var c=tlCase();if(!c){closeTL(false);return;}
+  var keep=bk.firstChild&&bk.dataset.mode===TL.mode?bk.firstChild.scrollTop:0;
+  bk.dataset.mode=TL.mode;bk.textContent='';bk.classList.add('show');document.body.classList.add('cd-lock');
+  var title={list:'🕑 Timeline',add:'＋ note',sum:'📣 สรุปปรึกษาอาจารย์'}[TL.mode];
+  var sh=h('div',{class:'cd-sheet tl-sheet',role:'dialog','aria-modal':'true','aria-label':title},h('div',{class:'cd-grab'},h('i')),
+    h('div',{class:'cd-top'},h('span',{class:'nm',text:title}),h('button',{type:'button',class:'sm cd-x','aria-label':'ปิด',onclick:function(){closeTL(false);}},'✕')),
+    h('div',{class:'cd-chips'},h('span',{class:'chip',text:c.name||'(ไม่ระบุชื่อ)'}),c.ward?h('span',{class:'chip',text:c.ward}):null,normStaff(c.staff)?h('span',{class:'chip',text:'👤 '+normStaff(c.staff)}):null));
+  (TL.mode==='add'?tlAdd:TL.mode==='sum'?tlSum:tlList)(c,sh);
+  bk.appendChild(sh);sh.scrollTop=keep;
+}
+function tlGo(mode){TL.mode=mode;TL.from='list';drawTL();}
+function tlList(c,sh){
+  var ns=notesOf(c),cache=remoteCache[c.cid]||[];
+  sh.appendChild(h('div',{class:'cd-acts',style:'margin-top:6px'},h('button',{type:'button',onclick:function(){tlGo('add');}},'＋ note'),
+    h('button',{type:'button',class:'primary',onclick:function(){TL.sum=null;tlGo('sum');}},'📣 สรุปปรึกษาอาจารย์')));
+  if(notesErr)sh.appendChild(h('div',{class:'pp-mode err',text:'⚠ '+notesErr}));
+  sh.appendChild(h('div',{class:'tl-h'},ns.length+' โน้ต ',ns.length>1?h('small',{text:'ใหม่สุดอยู่บน'}):null));
+  var hasPh=ns.some(function(n){return n.photos&&n.photos.length;});
+  if(hasPh&&!photoKey())sh.appendChild(keyRow(function(){drawTL();tlPhotos();}));
+  var tl=h('div',{class:'tl'});
+  ns.forEach(function(n){
+    var el=h('div',{class:'tl-n tl-'+(NTYPES.indexOf(n.type)>=0?n.type:'other')},h('div',{class:'tl-m'},h('b',{text:n.type||'other'}),noteWhen(n.at)+(n.by&&n.by!=='Kiang'?' · '+n.by:'')));
+    if(n.text)el.appendChild(h('div',{class:'tl-t',text:n.text}));
+    if(n.photos&&n.photos.length){
+      var g=h('div',{class:'tl-ph'});
+      n.photos.forEach(function(id){
+        var p=cache.filter(function(x){return x.id===id;})[0];
+        if(p)g.appendChild(h('button',{type:'button',class:'tl-p','aria-label':'ดูรูป',onclick:function(){tlViewer(c,n.photos,id);}},p.thumb?h('img',{src:p.thumb,alt:''}):'📷'));
+        else g.appendChild(h('span',{class:'tl-p',text:!photoKey()?'🔐':TL.photos==='load'?'กำลังโหลด':TL.photos==='err'?'โหลดไม่ได้':'ไม่พบรูป'}));
+      });
+      el.appendChild(g);
+    }
+    tl.appendChild(el);
+  });
+  if(ns.length)sh.appendChild(tl);
+  var old=String(c.notes||'').trim();
+  if(old){sh.appendChild(h('div',{class:'tl-lab',text:'โน้ตเดิมจากช่อง Notes'}));sh.appendChild(h('div',{class:'tl-t',text:old}));}
+}
+function tlAdd(c,sh){
+  var d=tlDraft(),ty=h('div',{class:'tl-ty',role:'group','aria-label':'ประเภท'});
+  NTYPES.forEach(function(t){ty.appendChild(h('button',{type:'button',class:'pp-chip'+(d.type===t?' on':''),'aria-pressed':d.type===t?'true':'false',disabled:d.saving,onclick:function(){d.type=t;drawTL();}},t));});
+  var ta=h('textarea',{rows:5,placeholder:'พิมพ์หรือวางข้อความ','aria-label':'ข้อความ',disabled:d.saving});ta.value=d.text;
+  ta.addEventListener('input',function(){d.text=ta.value;});
+  var g=h('div',{class:'tl-ph'});
+  d.pics.forEach(function(p,i){g.appendChild(h('span',{class:'tl-p'},h('img',{src:p.thumb,alt:''}),d.saving||p.id?null:h('button',{type:'button',class:'x','aria-label':'เอารูปออก',onclick:function(){d.pics.splice(i,1);drawTL();}},'✕')));});
+  if(!d.saving){
+    var fi=h('input',{type:'file',accept:'image/*',multiple:true,'aria-label':'แนบรูป'});
+    fi.addEventListener('change',function(){tlPick(d,fi.files);});
+    g.appendChild(h('span',{class:'tl-p add'},'＋',fi));
+  }
+  sh.appendChild(h('div',{class:'tl-lab',text:'ประเภท'}));sh.appendChild(ty);
+  sh.appendChild(h('div',{class:'tl-lab',text:'ข้อความ'}));sh.appendChild(ta);
+  sh.appendChild(h('div',{class:'tl-lab',text:'รูป (เข้าโฟลเดอร์ '+d.type+' ของเคสนี้)'}));sh.appendChild(g);
+  if(d.pics.length&&!photoKey())sh.appendChild(keyRow(drawTL));
+  if(d.msg)sh.appendChild(h('div',{class:'pp-up',text:d.msg}));
+  sh.appendChild(h('div',{class:'cd-acts'},
+    h('button',{type:'button',disabled:d.saving,onclick:function(){if((d.text.trim()||d.pics.length)&&!confirm('ทิ้งโน้ตที่พิมพ์ไว้ ?'))return;delete TL.drafts[TL.cid];if(TL.from==='add')closeTL(false);else tlGo('list');}},'ยกเลิก'),
+    h('button',{type:'button',class:'primary',disabled:d.saving,onclick:function(){tlSave(c,d);}},d.saving?'กำลังบันทึก…':'บันทึก')));
+}
+function tlPick(d,files){
+  var l=Array.prototype.slice.call(files||[],0,Math.max(0,20-d.pics.length)),ch=Promise.resolve();
+  l.forEach(function(f){ch=ch.then(function(){return loadImg(f).then(function(im){d.pics.push({lid:'L'+uid(),date:Date.now(),data:scaleJpeg(im,1600,0.8),thumb:scaleJpeg(im,320,0.7),id:''});});}).catch(function(e){toast('⚠ เพิ่มรูปไม่ได้: '+(e&&e.message||e),3500);});});
+  ch.then(function(){if(TL.cid&&TL.mode==='add')drawTL();});
+}
+/* อัปรูปทีละรูปก่อน แล้วค่อยเขียนโน้ต · พลาดกลางทาง = ร่างยังอยู่ กดบันทึกซ้ำได้ ไม่ซ้ำแถว/ไม่อัปรูปซ้ำ */
+function tlSave(c,d){
+  if(d.saving)return;
+  var text=d.text.trim(),cid=c.cid;
+  if(!text&&!d.pics.length){toast('พิมพ์ข้อความหรือแนบรูปก่อน');return;}
+  if(offline()){toast('⚠ ออฟไลน์ — ยังบันทึกไม่ได้ ข้อความยังอยู่ ลองใหม่เมื่อมีเน็ต',4000);return;}
+  if(d.pics.length&&!photoKey()){toast('ใส่รหัสรูปก่อน');return;}
+  var show=function(m){d.msg=m;if(TL.cid===cid&&TL.mode==='add')drawTL();};
+  d.saving=true;show('');
+  var ch=Promise.resolve();
+  d.pics.forEach(function(p,i){ch=ch.then(function(){
+    if(p.id)return;
+    show('☁️ กำลังอัปรูป '+(i+1)+'/'+d.pics.length);
+    return papi('uploadPhoto',{caseId:cid,noteType:d.type,label:'other',data:b64of(p.data),thumb:b64of(p.thumb),takenAt:p.date+i,localId:p.lid}).then(function(j){
+      p.id=j.photo.id;fullCache[p.id]=p.data;photoCounts[cid]=(photoCounts[cid]||0)+1;
+      if(remoteCache[cid])remoteCache[cid].push({id:p.id,src:'drive',label:'other',date:p.date+i,thumb:p.thumb,localId:p.lid,kind:''});
+    });
+  });});
+  ch.then(function(){
+    show('กำลังบันทึกโน้ต…');pending++;
+    return enqueue(function(){return api('addNote',{caseId:cid,noteId:d.id,type:d.type,text:text,photos:d.pics.map(function(p){return p.id;}),by:'Kiang'});}).then(function(r){pending--;return r;},function(e){pending--;throw e;});
+  }).then(function(res){
+    delete TL.drafts[cid];applyRows(res.rows||[],res.ts);toast('เพิ่มโน้ตแล้ว ✓');
+    if(TL.cid===cid&&TL.mode==='add'){tlGo('list');tlPhotos();}
+  },function(e){d.saving=false;show('');toast('⚠ บันทึกไม่สำเร็จ: '+pErr(e)+' · ข้อความยังอยู่ กดบันทึกอีกครั้งได้',5000);});
+}
+/* สรุปปรึกษา = เรียงข้อความที่มีในเคส (ไม่ใช่ AI) · ชื่อต้น ไม่ใส่ HN */
+function sumText(c){
+  var t=function(v){return String(v==null?'':v).trim();},ns=notesOf(c);
+  var age=/\(([^)]*\d[^)]*)\)/.exec(t(c.name)),nm=copyFirstName(c.name);
+  if(age&&nm.indexOf(age[0])<0)nm+=' '+age[0];
+  var con=ns.filter(function(n){return n.type==='consult'&&n.text;})[0];
+  var last=ns.filter(function(n){return n.type!=='consult'&&n.type!=='staff'&&n.text;})[0];
+  var od=opDateOf(c.postop),pod=od&&od<=bkkISO(0)?podOf(c.postop):'';
+  var out=['ปรึกษาเคสครับ',[nm,t(c.ward)].filter(Boolean).join(' ')];
+  if(t(c.dx))out.push('Dx: '+t(c.dx));
+  if(t(c.operation))out.push('Op: '+t(c.operation)+(pod!==''?' (POD '+pod+')':''));
+  if(con)out.push('',con.text);
+  out.push('');
+  if(last)out.push('ล่าสุด '+noteWhen(last.at,true)+': '+last.text);
+  if(!con&&!last&&t(c.notes))out.push(t(c.notes));
+  if(t(c.plan))out.push('Plan: '+t(c.plan));
+  var n=photoCount(c);if(n)out.push('รูป '+n+' รูป');
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function sumQ(text,q){q=q.trim();return text.replace(/\n*คำถาม: [^\n]*$/,'')+(q?'\n\nคำถาม: '+q:'');}
+function tlSum(c,sh){
+  if(!TL.sum)TL.sum={q:'',text:sumText(c)};
+  var s=TL.sum,q=h('input',{type:'text',placeholder:'เช่น ขอ set OR วันนี้ได้ไหมครับ',autocomplete:'off','aria-label':'คำถามถึงอาจารย์'}),ta=h('textarea',{rows:14,'aria-label':'ข้อความที่จะคัดลอก'});
+  q.value=s.q;ta.value=s.text;
+  q.addEventListener('input',function(){s.q=q.value;s.text=sumQ(ta.value,s.q);ta.value=s.text;});
+  ta.addEventListener('input',function(){s.text=ta.value;});
+  sh.appendChild(h('div',{class:'tl-lab',text:'คำถามถึงอาจารย์'}));sh.appendChild(q);
+  sh.appendChild(h('div',{class:'tl-lab',text:'ข้อความที่จะคัดลอก (แตะแก้ได้)'}));sh.appendChild(ta);
+  sh.appendChild(h('div',{class:'cd-acts'},h('button',{type:'button',onclick:function(){tlGo('list');}},'กลับ'),
+    h('button',{type:'button',class:'primary',onclick:function(){doCopy(ta.value,'คัดลอกแล้ว ✓ ไปวางใน LINE ได้เลย');}},'📋 คัดลอกไปวาง LINE')));
+}
+
 /* ---------- init ---------- */
-load();initTheme();bindSettings();bindPeriodSheet();bindPull();photoInit();todoInit();
+load();loadNotesCache();initTheme();bindSettings();bindPeriodSheet();bindPull();photoInit();todoInit();
 $('addBtn').addEventListener('click',function(){
   if(sheetMode()&&offline()){toast('⚠ ออฟไลน์ — ดูได้อย่างเดียว เพิ่มเคสไม่ได้จนกว่าจะออนไลน์',3500);return;}
   startEdit('new');
 });
 $('refreshBtn').addEventListener('click',function(){refresh(true);});
 $('copyAll').addEventListener('click',function(){var l=visible();if(!l.length){toast('ไม่มีเคสที่แสดงอยู่');return;}doCopy(allText(l),'คัดลอกแล้ว ✓ ('+l.length+' เคส)');});
-__render0=render;render=function(){__render0();renderDetail();}; // 👀 sheet อัปเดตตามข้อมูลเสมอ
+__render0=render;render=function(){__render0();renderDetail();if(TL.cid&&TL.mode==='list')drawTL();}; // 👀 sheet อัปเดตตามข้อมูลเสมอ
 render();
 if(sheetMode()){
   if(lastSync)setSync('busy','กำลังโหลดจาก Google Sheet… (แสดงข้อมูลเมื่อ '+whenStr(lastSync)+')');
